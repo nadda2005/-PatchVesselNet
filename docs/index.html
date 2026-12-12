@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PatchVesselNet: Vessel-Geometry-Aware Diabetic Retinopathy Suspicion Network</title>
+<meta name="description" content="A patch-wise, vessel-geometry-aware network that turns fundus photographs into diabetic retinopathy suspicion heatmaps. Paper, code and results.">
+<meta property="og:title" content="PatchVesselNet">
+<meta property="og:description" content="Patch-wise, vessel-geometry-aware diabetic retinopathy suspicion heatmaps from fundus images.">
+<meta property="og:image" content="assets/banner.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #16181d; --ink-2: #4a5058; --ink-3: #7b828c;
+    --paper: #faf8f4; --card: #ffffff; --line: #e7e2d9;
+    --retina: #d9622b; --retina-soft: #fbeee6; --teal: #0f6170; --teal-soft: #e3f0f1;
+    --night: #0d1117; --night-2: #161b22;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(22,24,29,.05), 0 8px 24px rgba(22,24,29,.06);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.65 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); }
+  img { max-width: 100%; display: block; }
+  a { color: var(--teal); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  .narrow { max-width: 780px; }
+
+  /* top nav */
+  nav.top { position: sticky; top: 0; z-index: 20; background: rgba(13,17,23,.86); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255,255,255,.06); }
+  nav.top .wrap { display: flex; align-items: center; gap: 28px; height: 54px; }
+  nav.top .brand { color: #fff; font: 700 17px Fraunces, Georgia, serif; text-decoration: none; letter-spacing: .2px; }
+  nav.top .links { display: flex; gap: 22px; margin-left: auto; }
+  nav.top .links a { color: #aeb6bf; text-decoration: none; font-size: 14px; }
+  nav.top .links a:hover { color: #fff; }
+
+  /* hero */
+  header.hero { background: radial-gradient(1200px 500px at 80% -10%, #23303d 0%, var(--night) 60%); color: #e6edf3; padding: 64px 0 56px; }
+  .venue { display: inline-block; font-size: 12.5px; letter-spacing: 1.4px; text-transform: uppercase; color: #f0a37e; border: 1px solid rgba(240,163,126,.35); border-radius: 999px; padding: 4px 12px; }
+  h1 { font: 700 clamp(34px, 5.2vw, 56px)/1.08 Fraunces, Georgia, serif; margin: 18px 0 14px; letter-spacing: -.5px; }
+  h1 .accent { color: var(--retina); }
+  .subtitle { font-size: clamp(17px, 2vw, 20px); color: #c9d1d9; max-width: 760px; margin: 0; }
+  .authors { margin: 26px 0 6px; font-size: 17px; }
+  .authors span { white-space: nowrap; }
+  .authors sup { color: #8b949e; }
+  .affil { color: #8b949e; font-size: 14px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; font-weight: 600; font-size: 14.5px; text-decoration: none; transition: transform .15s ease, background .15s ease; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: var(--retina); color: #fff; }
+  .btn.primary:hover { background: #c4521f; }
+  .btn.ghost { background: rgba(255,255,255,.07); color: #e6edf3; border: 1px solid rgba(255,255,255,.14); }
+  .btn.ghost:hover { background: rgba(255,255,255,.13); }
+  .btn svg { width: 17px; height: 17px; fill: currentColor; }
+  .teaser { margin-top: 44px; border-radius: var(--radius); overflow: hidden; background: #fff; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .teaser figcaption { background: var(--night-2); color: #9aa4ae; font-size: 14px; padding: 12px 18px; }
+
+  /* sections */
+  section { padding: 72px 0 8px; }
+  .eyebrow { font-size: 12.5px; letter-spacing: 1.6px; text-transform: uppercase; color: var(--retina); font-weight: 600; }
+  h2 { font: 700 clamp(26px, 3.4vw, 34px)/1.2 Fraunces, Georgia, serif; margin: 6px 0 18px; letter-spacing: -.3px; }
+  h3 { font: 600 18px/1.35 Inter, sans-serif; margin: 0 0 6px; }
+  p.lead { font-size: 18px; color: var(--ink-2); }
+  .abstract { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px 32px; box-shadow: var(--shadow); color: #2b2f36; text-align: justify; hyphens: auto; }
+
+  /* stats */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 28px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
+  .stat b { display: block; font: 700 30px/1.1 Fraunces, Georgia, serif; color: var(--teal); }
+  .stat span { color: var(--ink-2); font-size: 14px; }
+
+  /* steps */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 26px 0 30px; counter-reset: step; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; position: relative; box-shadow: var(--shadow); }
+  .step::before { counter-increment: step; content: counter(step); position: absolute; top: 18px; right: 18px; width: 28px; height: 28px; border-radius: 50%; background: var(--retina-soft); color: var(--retina); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+  .step p { margin: 0; color: var(--ink-2); font-size: 14.5px; }
+  .step code { font: 13px "JetBrains Mono", Consolas, monospace; background: var(--teal-soft); color: var(--teal); padding: 1px 6px; border-radius: 6px; }
+
+  figure { margin: 0; }
+  .fig { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); margin: 18px 0; }
+  .fig img { border-radius: 8px; cursor: zoom-in; }
+  .fig figcaption { font-size: 14px; color: var(--ink-3); padding: 10px 4px 0; }
+  .fig figcaption b { color: var(--ink-2); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  /* tables */
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); margin: 18px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  th, td { padding: 11px 14px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { background: #f4f1ea; font-weight: 600; color: var(--ink-2); font-size: 13px; text-transform: uppercase; letter-spacing: .5px; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tr.ours td { background: var(--retina-soft); }
+  tr.ours td:first-child { font-weight: 700; color: var(--retina); }
+  td.best { font-weight: 700; color: var(--teal); }
+  .note { border-left: 3px solid var(--retina); background: var(--card); padding: 16px 20px; border-radius: 0 var(--radius) var(--radius) 0; color: var(--ink-2); box-shadow: var(--shadow); }
+  .note b { color: var(--ink); }
+
+  /* limitations */
+  .limits { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 20px; }
+  .limit { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
+  .limit p { margin: 0; color: var(--ink-2); font-size: 14.5px; }
+  .limit code { font: 13px "JetBrains Mono", Consolas, monospace; }
+
+  /* paper */
+  .paper { display: grid; grid-template-columns: 300px 1fr; gap: 28px; align-items: start; }
+  .paper-cover { border-radius: 8px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(22,24,29,.15); transform: rotate(-1.2deg); }
+  .pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin-top: 18px; }
+  .pages a { display: block; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; transition: transform .15s ease, box-shadow .15s ease; background: #fff; }
+  .pages a:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+  .pages small { display: block; text-align: center; font-size: 11.5px; color: var(--ink-3); padding: 3px 0; border-top: 1px solid var(--line); }
+  .viewer { margin-top: 26px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); background: #525659; }
+  .viewer object, .viewer iframe { width: 100%; height: 860px; border: 0; display: block; }
+
+  /* bibtex */
+  .bib { position: relative; background: var(--night); color: #d6dde4; border-radius: var(--radius); padding: 22px 24px; font: 13.5px/1.6 "JetBrains Mono", Consolas, monospace; overflow-x: auto; white-space: pre; }
+  .copy { position: absolute; top: 12px; right: 12px; font: 600 12.5px Inter, sans-serif; background: rgba(255,255,255,.08); color: #e6edf3; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .copy:hover { background: rgba(255,255,255,.16); }
+
+  footer { margin-top: 80px; padding: 34px 0; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+
+  /* lightbox */
+  .lightbox { position: fixed; inset: 0; background: rgba(8,10,14,.92); display: none; align-items: center; justify-content: center; padding: 28px; z-index: 50; cursor: zoom-out; }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-height: 92vh; border-radius: 8px; background: #fff; }
+
+  @media (max-width: 820px) {
+    .stats { grid-template-columns: 1fr 1fr; }
+    .steps, .grid2, .limits { grid-template-columns: 1fr; }
+    .paper { grid-template-columns: 1fr; }
+    .paper-cover { max-width: 300px; }
+    nav.top .links { display: none; }
+    .viewer object, .viewer iframe { height: 560px; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#">PatchVesselNet</a>
+    <div class="links">
+      <a href="#abstract">Abstract</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#limitations">Limitations</a>
+      <a href="#paper">Paper</a>
+      <a href="#citation">Citation</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="venue">Research paper · 2026</span>
+    <h1>Patch<span class="accent">Vessel</span>Net</h1>
+    <p class="subtitle">A patch-wise, vessel-geometry-aware diabetic retinopathy suspicion network, with green-channel enhancement, FFT denoising and spatial heatmap generation.</p>
+    <p class="authors">
+      <span>Mohamed Shaban<sup>1</sup></span>,&nbsp;
+      <span>Yasmine Zein<sup>1</sup></span>,&nbsp;
+      <span>Nada Essam<sup>1</sup></span>,&nbsp;
+      <span>Ahmed Anter<sup>1,2</sup></span>
+    </p>
+    <p class="affil"><sup>1</sup> Egypt-Japan University of Science and Technology (E-JUST), Alexandria, Egypt &nbsp;·&nbsp; <sup>2</sup> Faculty of Computers and Artificial Intelligence, Benha University, Egypt</p>
+    <div class="buttons">
+      <a class="btn primary" href="PatchVesselNet.pdf" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM8 13h8v2H8v-2zm0 4h8v2H8v-2z"/></svg>
+        Paper (PDF)
+      </a>
+      <a class="btn ghost" href="https://github.com/nadda2005/-PatchVesselNet" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.9 1.2 1.9 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>
+        Code
+      </a>
+      <a class="btn ghost" href="https://github.com/nadda2005/-PatchVesselNet/blob/main/PatchVesselNet.ipynb" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24"><path d="M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm1 2v14h14V5H5zm2 2h6v2H7V7zm0 4h10v2H7v-2zm0 4h8v2H7v-2z"/></svg>
+        Notebook
+      </a>
+      <a class="btn ghost" href="#citation">
+        <svg viewBox="0 0 24 24"><path d="M6 17h3l2-4V7H5v6h3l-2 4zm8 0h3l2-4V7h-6v6h3l-2 4z"/></svg>
+        Cite
+      </a>
+    </div>
+
+    <figure class="teaser">
+      <img src="assets/heatmap_1.jpg" alt="A fundus image with moderate diabetic retinopathy, its vessel mask, the patch-wise DR-suspicion heatmap and the overlay">
+      <figcaption>From a fundus photograph to a map of where diabetic retinopathy is suspected: original image, Frangi vessel mask, patch scores and overlay (IDRiD_038, moderate NPDR).</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section id="abstract">
+  <div class="wrap narrow">
+    <div class="eyebrow">Abstract</div>
+    <h2>Not just <em>whether</em>, but <em>where</em></h2>
+    <div class="abstract">
+      Diabetic retinopathy (DR) is the leading preventable cause of visual impairment in working-age adults worldwide, yet early-stage lesions are small, spatially sparse, and easily missed by whole-image classifiers trained on global labels. We present PatchVesselNet, the first patch-wise, vessel-geometry-aware DR suspicion network that (i) enhances fundus images through a two-stage preprocessing pipeline combining green-channel amplification and circular-mask FFT denoising; (ii) segments retinal vasculature via a multi-scale Frangi filter; (iii) extracts overlapping 64×64 patches and computes a rich 220-dimensional hand-crafted descriptor comprising region-aware Local Binary Patterns (LBP), Gray-Level Co-occurrence Matrix (GLCM) statistics, and four explicit vessel-structure descriptors (density, branching density, mean caliber, orientation entropy); (iv) fuses these descriptors with deep convolutional features through a novel Vessel Attention Gate that modulates CNN activations according to local vessel geometry; and (v) aggregates patch-level predictions into a pixel-resolution spatial DR-suspicion heatmap for clinical interpretability. The proposed model is benchmarked against four transfer-learning baselines (VGG16, VGG19, EfficientNet-B0 and ResNet-50) on the publicly available Indian Diabetic Retinopathy Image Dataset (IDRiD), comprising 455 high-resolution fundus photographs across five severity grades. PatchVesselNet achieves an AUC-ROC of 0.7514 with only 717 K trainable parameters and limited supervision (patch labels inherited from image-level annotations), while ResNet-50 reaches 0.9837 as the strongest baseline. Comprehensive evaluation using accuracy, sensitivity, specificity, precision, recall, F1-score, AUC-ROC, and Cohen’s κ confirms the utility of each proposed component. The generated heatmaps localise pathological regions at pixel resolution, an interpretability advantage absent in global-label baselines, making PatchVesselNet a promising screening aid for resource-constrained ophthalmological clinics.
+    </div>
+    <div class="stats">
+      <div class="stat"><b>717 K</b><span>trainable parameters</span></div>
+      <div class="stat"><b>225</b><span>patches per image (64×64, stride 32)</span></div>
+      <div class="stat"><b>220-D</b><span>hand-crafted descriptor per patch</span></div>
+      <div class="stat"><b>455</b><span>IDRiD fundus images</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="method">
+  <div class="wrap">
+    <div class="eyebrow">Method</div>
+    <h2>Six steps from photograph to heatmap</h2>
+    <div class="steps">
+      <div class="step"><h3>Enhance</h3><p>Boost the green channel, where vessels and lesions have the most contrast: <code>1.5·G − 0.5·R</code>. Then remove noise with a circular low-pass FFT filter.</p></div>
+      <div class="step"><h3>Segment vessels</h3><p>A multi-scale Frangi filter, an Otsu threshold and morphological closing give a binary vessel mask.</p></div>
+      <div class="step"><h3>Cut into patches</h3><p>Each 512×512 image becomes 225 overlapping 64×64 patches with a stride of 32.</p></div>
+      <div class="step"><h3>Describe</h3><p>Each patch gets 220 features: LBP texture inside and outside the vessels, GLCM statistics, region statistics and four vessel descriptors.</p></div>
+      <div class="step"><h3>Classify</h3><p>A small CNN encodes the pixels. The <b>Vessel Attention Gate</b> re-weights its features using the vessel geometry, and they are fused with the projected hand-crafted features.</p></div>
+      <div class="step"><h3>Map</h3><p>Overlapping patch scores are averaged back to every pixel, giving a DR-suspicion heatmap over the whole retina.</p></div>
+    </div>
+
+    <div class="grid2">
+      <figure class="fig">
+        <img src="assets/preprocess_dr.jpg" alt="Original image, green-channel enhancement and FFT denoising">
+        <figcaption><b>Steps 1.</b> Original RGB, green-channel enhanced, FFT denoised.</figcaption>
+      </figure>
+      <figure class="fig">
+        <img src="assets/vessel_patches.jpg" alt="Vessel mask and patch grid">
+        <figcaption><b>Steps 2–3.</b> Frangi vessel mask and the patch grid (every 8th patch drawn).</figcaption>
+      </figure>
+    </div>
+
+    <figure class="fig">
+      <img src="assets/architecture.jpg" alt="PatchVesselNet architecture: patch CNN encoder, vessel attention gate, hand-crafted feature projector, fusion head and heatmap generation">
+      <figcaption><b>Architecture.</b> The patch CNN encoder (B), the Vessel Attention Gate (D) and the hand-crafted feature projector (C) are fused in the classification head (E). Patch scores are averaged into the heatmap (F). Figure from the paper.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="results">
+  <div class="wrap">
+    <div class="eyebrow">Results</div>
+    <h2>How it compares</h2>
+    <p class="lead">IDRiD, binary task: no DR (grade 0) vs DR (grades 1–4). Stratified 75 / 15 / 10 split. Threshold 0.5 for every model.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Model</th><th>Params</th><th>AUC-ROC</th><th>Avg prec.</th><th>Accuracy</th><th>Sensitivity</th><th>Specificity</th><th>F1</th><th>Cohen’s κ</th></tr></thead>
+        <tbody>
+          <tr><td>VGG19</td><td>104.9 M</td><td class="best">0.988</td><td class="best">0.996</td><td>0.783</td><td>0.697</td><td class="best">1.000</td><td>0.821</td><td>0.620</td></tr>
+          <tr><td>ResNet-50</td><td>16.1 M</td><td>0.984</td><td>0.994</td><td class="best">0.935</td><td>0.939</td><td>0.923</td><td class="best">0.954</td><td class="best">0.845</td></tr>
+          <tr><td>VGG16</td><td>104.9 M</td><td>0.970</td><td>0.989</td><td>0.913</td><td class="best">0.970</td><td>0.846</td><td>0.941</td><td>0.797</td></tr>
+          <tr><td>EfficientNet-B0</td><td>0.33 M</td><td>0.963</td><td>0.986</td><td>0.826</td><td>0.788</td><td>0.923</td><td>0.867</td><td>0.601</td></tr>
+          <tr class="ours"><td>PatchVesselNet (ours)</td><td>0.72 M</td><td>0.751</td><td>0.770</td><td>0.697</td><td>0.757</td><td>0.539</td><td>0.728</td><td>0.277</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <figure class="fig">
+      <img src="assets/comparison_roc_pr.png" alt="ROC curves, precision-recall curves and AUC comparison for the five models">
+      <figcaption><b>ROC, precision-recall and AUC</b> on the test set.</figcaption>
+    </figure>
+
+    <div class="note">
+      <b>Reading the numbers honestly.</b> As a whole-image classifier, PatchVesselNet is clearly behind the ImageNet-pretrained networks. Its contribution is the <b>heatmap</b>: it shows <em>where</em> the suspicious regions are, which none of the baselines can.
+    </div>
+
+    <h3 style="margin-top:36px">Ablation (validation AUC)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Configuration</th><th>Val AUC</th><th>Δ AUC</th></tr></thead>
+        <tbody>
+          <tr class="ours"><td>Full PatchVesselNet</td><td>0.7526</td><td>—</td></tr>
+          <tr><td>without the Vessel Attention Gate</td><td>0.7114</td><td>−0.041</td></tr>
+          <tr><td>without the hand-crafted features</td><td>0.7046</td><td>−0.068</td></tr>
+          <tr><td>without the vessel-structure descriptors</td><td>0.7381</td><td>−0.015</td></tr>
+          <tr><td>CNN encoder only</td><td>0.6892</td><td>−0.063</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid2">
+      <figure class="fig">
+        <img src="assets/patchnet_curves.png" alt="PatchVesselNet training curves">
+        <figcaption><b>Training.</b> Best validation AUC 0.7526 at epoch 25.</figcaption>
+      </figure>
+      <figure class="fig">
+        <img src="assets/confusion_matrices.png" alt="Confusion matrices of the five models">
+        <figcaption><b>Confusion matrices</b> at threshold 0.5.</figcaption>
+      </figure>
+    </div>
+
+    <figure class="fig">
+      <img src="assets/heatmap_nodr.jpg" alt="Heatmap for an eye without diabetic retinopathy">
+      <figcaption><b>A healthy eye</b> (grade 0) for comparison: the suspicion is lower and more uniform.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="limitations">
+  <div class="wrap">
+    <div class="eyebrow">Limitations</div>
+    <h2>What to keep in mind</h2>
+    <div class="limits">
+      <div class="limit"><h3>Unequal comparison</h3><p>PatchVesselNet was trained on a subset (<code>MAX_IMGS = 30</code> per class, 60 images) and scored on patches from 28 test images. The baselines used all 341 training and 46 test images. A fair comparison would train on the full split and aggregate patch scores per image.</p></div>
+      <div class="limit"><h3>Weak labels</h3><p>Each patch inherits its image's label, so healthy regions of a diseased eye are trained as DR. The IDRiD lesion masks could provide true patch labels.</p></div>
+      <div class="limit"><h3>Vessel mask quality</h3><p>On some images the Frangi + Otsu mask misses most vessels, and the vessel descriptors degrade with it.</p></div>
+      <div class="limit"><h3>Small test set</h3><p>46 test images (13 without DR): one image moves accuracy by about two points.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="paper">
+  <div class="wrap">
+    <div class="eyebrow">Paper</div>
+    <h2>Read the full paper</h2>
+    <div class="paper">
+      <a href="PatchVesselNet.pdf" target="_blank" rel="noopener"><img class="paper-cover" src="assets/page1.jpg" alt="First page of the PatchVesselNet paper"></a>
+      <div>
+        <h3>PatchVesselNet: A Patch-Wise, Vessel-Geometry-Aware Diabetic Retinopathy Suspicion Network With Green-Channel Enhancement, FFT Denoising, and Spatial Heatmap Generation</h3>
+        <p style="color:var(--ink-2);margin:4px 0 16px">Mohamed Shaban, Yasmine Zein, Nada Essam, Ahmed Anter · 11 pages · 2026</p>
+        <div class="buttons" style="margin-top:0">
+          <a class="btn primary" href="PatchVesselNet.pdf" target="_blank" rel="noopener">Open PDF</a>
+          <a class="btn ghost" style="color:var(--ink);border-color:var(--line);background:#fff" href="PatchVesselNet.pdf" download>Download</a>
+        </div>
+        <div class="pages" id="pages"></div>
+      </div>
+    </div>
+    <div class="viewer">
+      <object data="PatchVesselNet.pdf#view=FitH" type="application/pdf" aria-label="PatchVesselNet paper">
+        <p style="color:#fff;padding:24px">Your browser cannot show the PDF here. <a style="color:#f0a37e" href="PatchVesselNet.pdf">Open it in a new tab.</a></p>
+      </object>
+    </div>
+  </div>
+</section>
+
+<section id="citation">
+  <div class="wrap narrow">
+    <div class="eyebrow">Citation</div>
+    <h2>Cite this work</h2>
+    <div class="bib"><button class="copy" type="button" id="copy">Copy</button><code id="bibtex">@misc{patchvesselnet2026,
+  title  = {PatchVesselNet: A Patch-Wise, Vessel-Geometry-Aware Diabetic Retinopathy Suspicion Network
+            With Green-Channel Enhancement, FFT Denoising, and Spatial Heatmap Generation},
+  author = {Shaban, Mohamed and Zein, Yasmine and Essam, Nada and Anter, Ahmed},
+  year   = {2026},
+  note   = {Egypt-Japan University of Science and Technology (E-JUST)}
+}</code></div>
+    <p style="color:var(--ink-3);font-size:14px;margin-top:16px">Dataset: P. Porwal et al., <em>Indian Diabetic Retinopathy Image Dataset (IDRiD): A Database for Diabetic Retinopathy Screening Research</em>, Data 3(3):25, 2018.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>PatchVesselNet · E-JUST · 2026</span>
+    <span>Code under the MIT license · <a href="https://github.com/nadda2005/-PatchVesselNet">GitHub</a></span>
+  </div>
+</footer>
+
+<div class="lightbox" id="lightbox"><img alt=""></div>
+
+<script>
+  // paper page thumbnails
+  const pages = document.getElementById('pages');
+  for (let i = 1; i <= 11; i++) {
+    const a = document.createElement('a');
+    a.href = 'PatchVesselNet.pdf#page=' + i; a.target = '_blank'; a.rel = 'noopener';
+    a.innerHTML = '<img loading="lazy" src="assets/page' + i + '.jpg" alt="Page ' + i + '"><small>p. ' + i + '</small>';
+    pages.appendChild(a);
+  }
+  // copy BibTeX
+  document.getElementById('copy').addEventListener('click', async (e) => {
+    const text = document.getElementById('bibtex').textContent;
+    try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; }
+    catch { e.target.textContent = 'Select and copy'; }
+    setTimeout(() => (e.target.textContent = 'Copy'), 1600);
+  });
+  // click a figure to enlarge it
+  const box = document.getElementById('lightbox'), big = box.querySelector('img');
+  document.querySelectorAll('.fig img, .teaser img').forEach(img => img.addEventListener('click', () => {
+    big.src = img.src; big.alt = img.alt; box.classList.add('open');
+  }));
+  box.addEventListener('click', () => box.classList.remove('open'));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') box.classList.remove('open'); });
+</script>
+</body>
+</html>

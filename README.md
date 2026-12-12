@@ -18,6 +18,8 @@
 </p>
 
 <p align="center">
+  <a href="https://nadda2005.github.io/-PatchVesselNet/"><b>🌐 Project page</b></a> ·
+  <a href="paper/PatchVesselNet.pdf"><b>📄 Paper (PDF)</b></a> ·
   <a href="#-how-it-works">How it works</a> ·
   <a href="#-results">Results</a> ·
   <a href="#-limitations">Limitations</a> ·
@@ -26,6 +28,26 @@
 </p>
 
 ---
+
+## 📄 The paper
+
+<table>
+<tr>
+<td width="34%"><a href="paper/PatchVesselNet.pdf"><img src="docs/assets/page1.jpg" alt="First page of the PatchVesselNet paper"></a></td>
+<td>
+
+**PatchVesselNet: A Patch-Wise, Vessel-Geometry-Aware Diabetic Retinopathy Suspicion Network With Green-Channel Enhancement, FFT Denoising, and Spatial Heatmap Generation**
+
+Mohamed Shaban, Yasmine Zein, Nada Essam, Ahmed Anter
+<br><sub>Egypt-Japan University of Science and Technology (E-JUST) · Benha University · 2026</sub>
+
+> Early DR lesions are small and sparse, so whole-image classifiers miss *where* the disease is. PatchVesselNet scores every 64×64 patch with a CNN whose features are gated by local vessel geometry, fuses them with 220 hand-crafted texture and vessel descriptors, and turns the scores into a DR-suspicion heatmap.
+
+📄 [Read the PDF](paper/PatchVesselNet.pdf) &nbsp;·&nbsp; 🌐 [Project page](https://nadda2005.github.io/-PatchVesselNet/) &nbsp;·&nbsp; 📚 [Cite](#-citation)
+
+</td>
+</tr>
+</table>
 
 ## 🩺 Why patches?
 
@@ -52,6 +74,11 @@ Early diabetic retinopathy shows up as tiny lesions (micro-aneurysms, small haem
    - four vessel-structure descriptors: density, branching, mean width and orientation entropy.
 5. **Classify each patch** with PatchVesselNet (717 K parameters). A small CNN encodes the patch pixels. A **Vessel Attention Gate** uses the four vessel descriptors to re-weight the CNN features. The hand-crafted features are projected and fused with them before the final score.
 6. **Build the heatmap.** The patch scores are averaged back into a pixel-level map of DR suspicion.
+
+<p align="center">
+  <img src="docs/assets/architecture.jpg" alt="PatchVesselNet architecture: patch CNN encoder, Vessel Attention Gate, hand-crafted feature projector, fusion head and heatmap" width="100%">
+  <br><sub>The architecture, from the paper.</sub>
+</p>
 
 <p align="center">
   <img src="figures/vessel_patches.jpg" alt="Vessel segmentation and the patch grid on a fundus image" width="85%">
@@ -118,6 +145,7 @@ PatchVesselNet/
 ├── PatchVesselNet.ipynb     # the full pipeline, with the outputs of the run reported in the paper
 ├── paper/PatchVesselNet.pdf # the paper
 ├── figures/                 # images used in this README (taken from the notebook outputs)
+├── docs/                    # the project page (GitHub Pages)
 └── requirements.txt
 ```
 
